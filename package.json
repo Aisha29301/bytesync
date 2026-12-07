@@ -1,0 +1,14 @@
+{
+  "name": "bytesync",
+  "private": true,
+  "type": "module",
+  "description": "ByteSync, a rarity quiz for engineers.",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "validate": "node tools/validate.mjs",
+    "answer-key": "node tools/answer-key.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

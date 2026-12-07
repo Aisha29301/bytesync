@@ -1,0 +1,19 @@
+# Checks the prompt bank (data.js) whenever it changes, so a broken edit is caught before players see it.
+name: Validate prompts
+
+on:
+  pull_request:
+    paths: ["data.js", "match.js", "tools/**"]
+  push:
+    branches: [main]
+    paths: ["data.js", "match.js", "tools/**"]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run validate

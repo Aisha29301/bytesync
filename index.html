@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteSync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a daily rarity quiz for engineers: confident, dry, a little playful
+   IDEA   a latency histogram: common answers pile up at the head, rare ones live out in the tail
+   PICTURE home: the long-tail curve as a solid mass over coloured tier zones; in play, each topic's own machine (graph, request path, call stack, JIT) lighting up as you score
+   COLOUR home white and ink with six tier colours; DSA forest + yellow, System design cobalt + yellow, Backend vermilion + black, Java espresso + flame
+   TYPE   Space Grotesk 700/500 for everything, JetBrains Mono for answers and code
+   LAYOUT laptop: title row with the countdown, four topic panels 2x2, curve band, rules. Play: prompt, machine, answer bar. Phone: one column, machine kept in the first screen */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1115);--ink:light-dark(#14161a,#ecebe6);--dim:light-dark(#5d6069,#a3a6ad);--line:light-dark(#e3e1da,#2a2d33);--mass:light-dark(#14161a,#ecebe6);
+--t-hot:#c9ced6;--t-buzz:#ff9ecb;--t-solid:#5ad1f5;--t-tail:#ffb340;--t-deep:#b08cff;--t-edge:#ffe14d;--t-miss:#4a4f58}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Space Grotesk',system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:200px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+h1,h2,h3{line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding-bottom:20px}
+.top h1{font-size:clamp(56px,10vw,120px);font-weight:700;letter-spacing:-.045em}
+.top p{margin:10px 0 0;font-size:18px;max-width:34em;color:var(--dim)}
+.clock{text-align:right;border-left:2px solid var(--ink);padding-left:18px}
+.clock span,.clock small{display:block;color:var(--dim);font-size:14px}
+.clock b{display:block;font:600 clamp(28px,4vw,40px)/1.1 'JetBrains Mono',monospace;white-space:nowrap}
+.topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{border-radius:16px;padding:20px;display:grid;gap:12px;grid-template-rows:auto 1fr auto auto}
+.card h3{font-size:clamp(26px,3vw,34px)}
+.card .full{margin:4px 0 0;color:var(--wdim);font-size:15px}
+.card .fig{min-height:150px}
+.cmeta{margin:0;font-size:15px;color:var(--wdim)}
+.cmeta b{color:var(--wink);font-weight:600}
+.cact{display:flex;flex-wrap:wrap;gap:10px}
+.go{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--wacc);color:var(--won);font-weight:700}
+.cact select{min-height:44px;flex:1 1 180px;padding:0 12px;border-radius:10px;border:1.5px solid var(--woff);background:transparent;color:var(--wink);font-size:16px}
+.cact select option{color:#14161a}
+.curve{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;border-top:1px solid var(--line)}
+.curve h2{font-size:clamp(30px,4vw,44px);margin-bottom:10px}
+.curve p{margin:0 0 16px;color:var(--dim);max-width:36em}
+.curve .fig{min-height:260px}
+.curve .mass{fill:var(--mass)}
+.tiers{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.tiers li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.tiers b{font-weight:600}
+.tiers small{display:block;color:var(--dim);font-size:14px;line-height:1.35}
+.tiers .pts{font:600 18px 'JetBrains Mono',monospace}
+.rules{border-top:1px solid var(--line)}
+.rules h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:18px}
+.rules ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 40px}
+.rules li{border-top:2px solid var(--ink);padding-top:10px}
+.rules li b{display:block}
+.foot{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px}
+.foot button{min-height:44px;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:0 14px}
+.chip{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;flex:none}
+.chip svg{width:22px;height:22px;fill:none;stroke:#14161a;stroke-width:1.8;stroke-linecap:round}
+.chip .dt{fill:#14161a;stroke:none}
+.chip.c-miss svg{stroke:#fff}
+.chip.lg{width:48px;height:48px;border-radius:12px}
+.chip.lg svg{width:34px;height:34px}
+.c-hot{background:var(--t-hot)}.c-buzz{background:var(--t-buzz)}.c-solid{background:var(--t-solid)}.c-tail{background:var(--t-tail)}.c-deep{background:var(--t-deep)}.c-edge{background:var(--t-edge)}.c-miss{background:var(--t-miss)}
+.world{background:var(--wbg);color:var(--wink)}
+.w-dsa{--wbg:#0e3b2c;--wink:#effff7;--wdim:#a6d8c2;--wacc:#ffd23f;--woff:#2c6c53;--won:#14161a}
+.w-sys{--wbg:#1240e0;--wink:#fff;--wdim:#c9d5ff;--wacc:#ffe14d;--woff:#4d6ff2;--won:#14161a;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:24px 24px}
+.w-be{--wbg:#cf3a1e;--wink:#fff7f0;--wdim:#ffd9cc;--wacc:#14161a;--woff:#e2775f;--won:#fff7f0}
+.w-java{--wbg:#2b1812;--wink:#f7e9d6;--wdim:#d4b89e;--wacc:#ff7a1a;--woff:#5d3d2e;--won:#1a0d08}
+.view{min-height:100%}
+.view[hidden]{display:none}
+.pbar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);border-bottom:1px solid var(--woff)}
+.pbar button{min-height:44px;background:none;border:0;color:var(--wink);font-weight:700;font-size:18px;padding:0;letter-spacing:-.02em}
+.pbar span{color:var(--wdim);font-size:15px}
+.pbar .sc{color:var(--wink);font:600 16px 'JetBrains Mono',monospace;white-space:nowrap}
+.pmain{max-width:1000px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px) 40px;display:grid;gap:18px}
+.pmain h2{font-size:clamp(32px,5.4vw,56px);min-height:2.1em;display:flex;align-items:flex-end}
+.play-fig{min-height:210px}
+form.ans{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+form.ans input{min-height:56px;padding:0 16px;border-radius:12px;border:2px solid transparent;background:var(--wink);color:#14161a;font:500 19px 'JetBrains Mono',monospace}
+form.ans input:focus{outline:3px solid var(--wacc);outline-offset:2px}
+form.ans button,.next{min-height:56px;padding:0 22px;border:0;border-radius:12px;background:var(--wacc);color:var(--won);font-weight:700;font-size:17px}
+.timer{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center}
+.tbar{height:12px;border-radius:6px;background:var(--woff);overflow:hidden}
+.tbar i{display:block;height:100%;width:100%;background:var(--wink);border-radius:6px}
+.timer.low .tbar i{background:var(--t-edge)}
+.timer b{font:600 18px 'JetBrains Mono',monospace;min-width:3ch;text-align:right}
+.ghost{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--wink);background:transparent;color:var(--wink);font-weight:600}
+.hint{margin:0;min-height:1.6em;color:var(--wdim)}
+.hint b{color:var(--wink)}
+.fb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 16px;align-items:center;background:var(--wink);color:#14161a;border-radius:14px;padding:16px 18px;animation:pop .28s ease-out}
+.fb .k{font-size:14px;font-weight:600;color:#4a4d55}
+.fb .a{font:600 20px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.fb .nt{grid-column:2/4;margin:0;color:#3b3e45;font-size:15px}
+.fb .p{font:700 clamp(28px,4vw,40px) 'JetBrains Mono',monospace;white-space:nowrap}
+.fb .next{grid-column:1/-1;justify-self:start;margin-top:6px;background:#14161a;color:#fff}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.vis .ln{stroke:var(--woff);stroke-width:2;fill:none}
+.vis .ln.on{stroke:var(--wacc);stroke-width:3}
+.vis .nd{fill:var(--wbg);stroke:var(--woff);stroke-width:2}
+.vis .nd.on{fill:var(--wacc);stroke:var(--wacc)}
+.vis .ring{fill:none;stroke:var(--wacc);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ping 1.6s ease-out infinite}
+@keyframes ping{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}
+.vis text{font:500 13px 'Space Grotesk',sans-serif}
+.vis .lb{fill:var(--wdim);paint-order:stroke;stroke:var(--wbg);stroke-width:4px}
+.vis .lb.on{fill:var(--wink);font-weight:700}
+.vis .rk{fill:none;stroke:var(--woff);stroke-width:1.5}
+.vis .rk.on{fill:var(--wacc);stroke:var(--wacc)}
+.vis .tx{fill:var(--wdim);font:500 13px 'JetBrains Mono',monospace}
+.vis .tx.on{fill:var(--won)}
+.vis .tb{fill:var(--woff)}
+.vis .tf{fill:var(--wacc)}
+.vis .tk{stroke:var(--wbg);stroke-width:2}
+.vis .fl{fill:var(--t-edge)}
+.vis .big{fill:var(--wink);font:600 15px 'JetBrains Mono',monospace}
+.vis .mass{fill:var(--woff)}
+.vis .dn{font:700 13px 'JetBrains Mono',monospace;fill:#14161a}
+.vis .zl{fill:currentColor;font:600 13px 'JetBrains Mono',monospace}
+.curve .vis .zl{fill:var(--dim)}
+.curve .vis .mass{fill:var(--mass)}
+.rhead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(18px,4vw,48px);align-items:end}
+.score{font:700 clamp(84px,15vw,168px)/.9 'Space Grotesk',sans-serif;letter-spacing:-.05em}
+.score small{font-size:.24em;letter-spacing:0;color:var(--wdim);margin-left:6px}
+.verdict{font-size:clamp(20px,2.4vw,26px);margin:12px 0 14px;font-weight:500}
+.strip{display:flex;flex-wrap:wrap;gap:8px}
+.strip .chip{width:42px;height:42px;border-radius:10px}
+.strip .chip svg{width:30px;height:30px}
+.share{background:var(--wink);color:#14161a;border-radius:14px;padding:16px;display:grid;gap:12px}
+.share pre{margin:0;font:500 15px/1.5 'JetBrains Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.share .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.share button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#14161a;color:#fff;font-weight:700}
+.share p{margin:0;font-size:15px;color:#3b3e45}
+.share p b{font-family:'JetBrains Mono',monospace;color:#14161a}
+.res-fig{min-height:260px;margin-top:8px}
+.res-fig>svg{overflow:hidden}
+.list h3{font-size:clamp(24px,3vw,32px);margin:8px 0 6px}
+details{border-top:1px solid var(--woff)}
+summary{display:grid;grid-template-columns:2ch minmax(0,1fr) auto auto 24px;gap:12px;align-items:center;padding:14px 0;cursor:pointer;list-style:none;min-height:56px}
+summary::-webkit-details-marker{display:none}
+summary .q{font-weight:600}
+summary .q small{display:block;font:400 15px 'JetBrains Mono',monospace;color:var(--wdim);overflow-wrap:anywhere}
+summary .p{font:600 17px 'JetBrains Mono',monospace;white-space:nowrap}
+summary .n{font:600 15px 'JetBrains Mono',monospace;color:var(--wdim)}
+summary .q .best{color:var(--wink)}
+summary .q .why{font:400 15px/1.45 'Space Grotesk',sans-serif;color:var(--wdim);margin-top:4px;max-width:62ch}
+summary .q .best b{color:var(--wacc);font-weight:600}
+.w-be summary .q .best b{color:var(--wink);text-decoration:underline}
+summary .chev{width:12px;height:12px;border-right:2px solid var(--wink);border-bottom:2px solid var(--wink);transform:rotate(45deg);margin-top:-6px;justify-self:center}
+details[open] summary .chev{transform:rotate(-135deg);margin-top:6px}
+.lhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.lhead p{margin:0;color:var(--wdim)}
+.fb .best{grid-column:2/4;margin:0;font-size:15px;color:#14161a}
+.fb .best b{font-family:'JetBrains Mono',monospace}
+.fb .bnote{grid-column:2/4;margin:-2px 0 0;font-size:15px;line-height:1.45;color:#3b3e45}
+.grp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;padding:4px 0 14px 0}
+.grp h4{margin:0;font-size:15px;align-self:center}
+.grp .ws{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 14px;font:400 15px 'JetBrains Mono',monospace;color:var(--wdim)}
+.grp .ws mark{background:var(--wacc);color:var(--won);padding:0 6px;border-radius:5px}
+.grp .nts{grid-column:2;margin:0;font-size:15px}
+.grp .nts b{font-family:'JetBrains Mono',monospace}
+.racts{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:760px){.topics,.curve,.rhead,.rules ol{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}.clock{text-align:left;border-left:0;border-top:2px solid var(--ink);padding:12px 0 0}}
+@media(max-width:600px){.play-fig{min-height:170px}.pmain h2{min-height:0}form.ans{grid-template-columns:minmax(0,1fr)}.fb{grid-template-columns:auto minmax(0,1fr)}.fb .p{grid-column:2}.fb .nt{grid-column:1/-1}summary{grid-template-columns:2ch minmax(0,1fr) auto 20px}summary .p{display:none}.fb .best,.fb .bnote{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.vis .ring{animation:none;opacity:0}.fb{animation:none}}
+</style>
+</head>
+<body>
+<main id="vHome" class="view">
+  <header class="band top wrap">
+    <div>
+      <h1>ByteSync</h1>
+      <p>Name the answer nobody else reaches. Seven prompts a round, 25 seconds each. Any right answer counts, but the obvious one barely moves you. Finish a round and that topic rests for <span data-cool>5 hours</span>; the next round brings new prompts.</p>
+    </div>
+    <div class="clock"><span>Cooldown after each round</span><b data-cool>5 hours</b><small>Per topic, saved in this browser</small></div>
+  </header>
+  <section class="band" style="padding-top:0"><div class="wrap topics" id="topics"></div></section>
+  <section class="band"><div class="wrap curve">
+    <div>
+      <h2>Points come from rarity, not just being right</h2>
+      <p>Every accepted answer sits somewhere on the curve. The head is where everyone lands; each prompt hides one Edge Case far out in the tail, worth 100. A perfect round is 700.</p>
+      <div class="fig vis"><svg id="homeTail" aria-label="Long-tail curve with six scoring zones"></svg></div>
+    </div>
+    <ul class="tiers" id="tiers"></ul>
+  </div></section>
+  <section class="band"><div class="wrap rules">
+    <h2>How a day works</h2>
+    <ol>
+      <li><b>Seven prompts a round</b>Each topic serves 7 prompts, 25 seconds each. Your first valid answer locks in.</li>
+      <li><b>Wrong guesses cost only time</b>Off by a letter or two? You get a "did you mean"; press Enter to accept it.</li>
+      <li><b>The clock doesn't stop</b>Leave or reload mid-prompt and the timer keeps running.</li>
+      <li><b>Learn from the reveal</b>After the round you see every accepted answer, with notes on the rare ones.</li>
+      <li><b>Then the topic locks</b>Finish a round and that topic stays locked for <span data-cool>5 hours</span> in this browser. Your result stays saved.</li>
+      <li><b>New prompts next time</b>The next round never repeats a prompt from your last one. Replaying an old round as practice never touches the lock.</li>
+        </ol>
+  </div></section>
+  <footer class="band wrap foot">
+    <span>Prototype. Answer lists and tiers are an editorial first pass; progress is saved in this browser only.</span>
+    <button id="reset" type="button">Reset my progress</button>
+  </footer>
+</main>
+
+<section id="vPlay" class="view world" hidden>
+  <div class="pbar"><button type="button" data-home>ByteSync</button><span id="pMeta"></span><span class="sc" id="pScore"></span></div>
+  <div class="pmain">
+    <h2 id="pQ"></h2>
+    <div class="fig vis play-fig"><svg id="pVis" aria-hidden="true"></svg></div>
+    <form class="ans" id="pForm" autocomplete="off">
+      <label for="ans" class="sr">Your answer</label>
+      <input id="ans" spellcheck="false" autocapitalize="off" placeholder="Type an answer, press Enter">
+      <button type="submit">Lock in</button>
+    </form>
+    <div class="timer" id="timer"><div class="tbar"><i id="tFill"></i></div><b id="tSec">25s</b><button class="ghost" id="skip" type="button">Skip</button></div>
+    <p class="hint" id="hint" role="status"></p>
+    <div class="fb" id="fb" hidden></div>
+  </div>
+</section>
+
+<section id="vRes" class="view world" hidden>
+  <div class="pbar"><button type="button" data-home>ByteSync</button><span id="rMeta"></span><span class="sc" id="rStreak"></span></div>
+  <div class="pmain">
+    <div class="rhead">
+      <div>
+        <div class="score"><span id="rScore">0</span><small>/ 700</small></div>
+        <p class="verdict" id="rVerdict"></p>
+        <div class="strip" id="rStrip"></div>
+      </div>
+      <div class="share">
+        <pre id="shareTxt"></pre>
+        <div class="row"><button id="copy" type="button">Copy result</button></div>
+        <p id="rNext"></p>
+      </div>
+    </div>
+    <div class="fig vis res-fig"><svg id="rTail" aria-label="Where your seven answers landed on the tail"></svg></div>
+    <div class="racts" id="rActs"></div>
+    <div class="list"><div class="lhead"><div><h3>Every accepted answer</h3><p>The 100-point answer is shown under each prompt. Open a prompt for its full list, tier by tier.</p></div><button class="ghost" type="button" id="showAll">Show all answers</button></div><div id="rAns"></div></div>
+  </div>
+</section>
+
+<script src="match.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const COOLDOWN_HOURS=5; // how long a topic stays locked after a finished round
+const SECS=25,PER=7,COOL=COOLDOWN_HOURS*36e5;
+const T={
+  hot:{n:'Hot path',p:'p50',pts:10,e:'⬜',b:'The first answer everyone reaches for.',x:.07,d:[8.5,5]},
+  buzz:{n:'Buzzword',p:'p75',pts:15,e:'💬',b:'The "clever" answer every interviewer has heard.',x:.21,d:[11,10.5]},
+  solid:{n:'Battle-tested',p:'p90',pts:30,e:'🟦',b:'A sound, production-grade answer.',x:.37,d:[13.6,14.6]},
+  tail:{n:'Tail',p:'p99',pts:60,e:'🟧',b:'Genuinely uncommon.',x:.56,d:[16.6,16.9]},
+  deep:{n:'Deep tail',p:'p99.9',pts:85,e:'🟪',b:'Few engineers get this far.',x:.76,d:[19.4,18.3]},
+  edge:{n:'Edge case',p:'max',pts:100,e:'💎',b:'The one answer picked for this prompt.',x:.93,d:[21.5,19]},
+  miss:{n:'Timeout',p:'',pts:0,e:'⏱️',b:'No valid answer in time.'}};
+const {ORDER,buildIndex,find}=window.LT_MATCH;
+const ZONES=[['hot',0,.14],['buzz',.14,.28],['solid',.28,.46],['tail',.46,.66],['deep',.66,.86],['edge',.86,1]];
+const VERD=[[0,'Stuck on the hot path. The next round goes further.'],[151,'Past the defaults. Solid engineering.'],[251,'Into the tail. Uncommon finds.'],[351,'Deep in the tail. You know this area properly.'],[451,'Edge-case hunter. Very few get here.']];
+const TOPICS=window.LT_TOPICS||[],TB=Object.fromEntries(TOPICS.map(t=>[t.id,t]));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const mem={};
+const S={get(k){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return mem[k]??null},
+  set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+  clear(){for(const k in mem)delete mem[k];try{Object.keys(localStorage).filter(k=>/^lt[12]:/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}};
+const mk=t=>`lt2:${t}:meta`,rk=(t,n,m)=>`lt2:${t}:${m==='practice'?'x':'r'}${n}`;
+const hms=s=>[s/3600|0,(s%3600)/60|0,s%60].map(v=>String(v).padStart(2,'0')).join(':');
+const when=ms=>new Date(ms).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const rng=seed=>{let s=seed%2147483646+1;return()=>{s=s*16807%2147483647;return(s-1)/2147483646}};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+const cache={};
+const parsed=(tid,j)=>cache[tid+'|'+j]||(cache[tid+'|'+j]=buildIndex(TB[tid].P[j]));
+
+const glyph=t=>{const c='M2 20C5 20 6 5 8.5 5S12.5 15.5 22 19.2';
+  if(t==='miss')return`<svg viewBox="0 0 24 24"><path d="${c}" opacity=".45"/><path d="M14 4l6 6M20 4l-6 6"/></svg>`;
+  const[x,y]=T[t].d;return`<svg viewBox="0 0 24 24"><path d="${c}"/><circle class="dt" cx="${x}" cy="${y}" r="${t==='edge'?3.4:2.8}"/>${t==='edge'?'<path d="M20 9.5v-4M18 7.5h4"/>':''}</svg>`};
+const chip=(t,cls='')=>`<span class="chip c-${t} ${cls}" title="${T[t].n}">${glyph(t)}</span>`;
+const score=r=>r.res.reduce((s,x)=>s+(x?T[x.t].pts:0),0);
+const verdict=s=>[...VERD].reverse().find(v=>s>=v[0])[1];
+
+const ty=x=>x<.1?Math.sin(Math.PI/2*x/.1)**2:(.1/x)**1.1;
+const VIS={
+  graph(W,H,p){const L=[1,2,3,4,4,3],r=rng(11),pts=[],E=[],st=[];let o=0;L.forEach(n=>{st.push(o);o+=n});
+    const px=Math.max(18,W*.06),py=Math.max(16,H*.1);
+    L.forEach((n,li)=>{for(let k=0;k<n;k++)pts.push({x:px+li*(W-2*px)/(L.length-1),y:py+(k+.5)*(H-2*py)/n})});
+    for(let li=1;li<L.length;li++){const n=L[li],pn=L[li-1];for(let k=0;k<n;k++){const a=st[li]+k,b=st[li-1]+Math.min(pn-1,Math.floor(k*pn/n));E.push([b,a]);const b2=Math.min(st[li-1]+pn-1,b+1);if(r()<.5&&b2!==b)E.push([b2,a])}}
+    const N=pts.length,lit=Math.max(1,Math.round(N*Math.min(1,p/.7))),rad=Math.max(6,Math.min(12,H/16)),c=pts[lit-1];
+    return E.map(([a,b])=>`<line class="ln${b<lit?' on':''}" x1="${pts[a].x}" y1="${pts[a].y}" x2="${pts[b].x}" y2="${pts[b].y}"/>`).join('')
+      +pts.map((q,i)=>`<circle class="nd${i<lit?' on':''}" cx="${q.x}" cy="${q.y}" r="${rad}"/>`).join('')+`<circle class="ring" cx="${c.x}" cy="${c.y}" r="${rad}"/>`},
+  pipe(W,H,p){const wide=W>=620,L=['Client','DNS','CDN',wide?'Load balancer':'LB','API','Cache','Queue',wide?'Database':'DB','Replica'],n=L.length,lit=Math.max(1,Math.round(n*Math.min(1,p/.7)));
+    const px=wide?44:30,P=L.map((s,i)=>{if(wide)return{x:px+i*(W-2*px)/(n-1),y:H/2,up:i%2===0};const row=i<5?0:1,col=row?4-(i-5):i;return{x:px+col*(W-2*px)/4,y:row?H*.7:H*.32,up:!row}});
+    const path=pp=>'M'+pp.map(q=>`${q.x},${q.y}`).join('L'),s=Math.min(22,H/8);
+    return`<path class="ln" d="${path(P)}"/><path class="ln on" d="${path(P.slice(0,lit))}"/>`+P.map((q,i)=>`<rect class="nd${i<lit?' on':''}" x="${q.x-s/2}" y="${q.y-s/2}" width="${s}" height="${s}" rx="4"/><text class="lb${i<lit?' on':''}" x="${q.x}" y="${q.up?q.y-s/2-10:q.y+s/2+20}" text-anchor="middle">${L[i]}</text>`).join('')
+      +`<circle class="ring" cx="${P[lit-1].x}" cy="${P[lit-1].y}" r="${s/2}"/>`},
+  stack(W,H,p){const A=[['HTTP request','GET /api/orders'],['Router','Router.dispatch()'],['Middleware','AuthFilter.doFilter()'],['Controller','OrderController.list()'],['Service','OrderService.find()'],['Repository','OrderRepo.query()'],['Connection pool','HikariPool.getConnection()'],['Driver','PgStatement.execute()'],['Disk','pread(fd, 8192)']];
+    const L=H<190?A.filter((_,i)=>[0,1,2,4,6,8].includes(i)):A,n=L.length,lit=Math.max(1,Math.round(n*Math.min(1,p/.7))),pad=4,rh=(H-pad*2)/n,wide=W>=480;
+    return L.map(([a,b],i)=>{const y=pad+i*rh,on=i<lit?' on':'';return`<rect class="rk${on}" x="${pad}" y="${y+1}" width="${W-pad*2}" height="${rh-3}" rx="4"/><text class="tx${on}" x="${pad+12}" y="${y+rh/2+1}" dominant-baseline="middle">${i===lit-1?'▸ ':''}${a}</text>`+(wide?`<text class="tx${on}" x="${W-pad-12}" y="${y+rh/2+1}" text-anchor="end" dominant-baseline="middle">${b}</text>`:'')}).join('')},
+  jit(W,H,p){const wide=W>=520,L=wide?['Cold start','Interpreter','C1','C2','Hot code']:['Cold','Interp.','C1','C2','Hot'],n=L.length,px=16,bw=W-2*px,bh=Math.min(36,H*.2),by=H*.4,f=Math.min(1,p/.7),fw=Math.max(bh,bw*f),fx=px+fw-bh/2,calls=Math.round(f*f*20000);
+    let o=`<rect class="tb" x="${px}" y="${by}" width="${bw}" height="${bh}" rx="${bh/2}"/><rect class="tf" x="${px}" y="${by}" width="${fw}" height="${bh}" rx="${bh/2}"/>`;
+    for(let i=1;i<n;i++)o+=`<line class="tk" x1="${px+i*bw/n}" x2="${px+i*bw/n}" y1="${by}" y2="${by+bh}"/>`;
+    L.forEach((s,i)=>{o+=`<text class="lb${f*n>i?' on':''}" x="${px+(i+.5)*bw/n}" y="${by+bh+24}" text-anchor="middle">${s}</text>`});
+    o+=`<path class="fl" d="M${fx},${by-34}C${fx+13},${by-16} ${fx+11},${by-2} ${fx},${by+2}C${fx-11},${by-2} ${fx-13},${by-16} ${fx},${by-34}Z"/>`;
+    return o+`<text class="big" x="${px}" y="${H-8}">${calls.toLocaleString('en-US')} calls · ${L[Math.min(n-1,Math.floor(f*n))]}</text>`},
+  tail(W,H,dots,labels){const pl=8,pr=8,pt=12,pb=labels?36:22,X=x=>pl+x*(W-pl-pr),Y=y=>pt+(1-y)*(H-pt-pb);
+    let d=`M${X(0)},${Y(0)}`;for(let i=1;i<=160;i++){const x=i/160;d+=`L${X(x).toFixed(1)},${Y(ty(x)).toFixed(1)}`}
+    let o=`<path class="mass" d="${d}L${X(1)},${Y(0)}Z"/>`+ZONES.map(([t,a,b])=>`<rect style="fill:var(--t-${t})" x="${X(a)}" y="${Y(0)+4}" width="${X(b)-X(a)-2}" height="9" rx="2"/>`+(labels?`<text class="zl" x="${(X(a)+X(b))/2}" y="${Y(0)+32}" text-anchor="middle">${T[t].pts}</text>`:'')).join('');
+    if(dots){const base=Y(0)-4,room=base-pt,by={};dots.forEach((t,i)=>{if(t!=='miss')(by[t]=by[t]||[]).push(i)});
+      for(const[t,ids]of Object.entries(by)){const z=ZONES.find(q=>q[0]===t),zx=X(z[1]),zw=X(z[2])-X(z[1]);
+        let r=13,cols,rows;const fit=()=>{cols=Math.max(1,Math.floor(zw/(2*r+4)));rows=Math.ceil(ids.length/cols)};fit();
+        while(rows*(2*r+4)>room&&r>10){r--;fit()}const st=2*r+4;
+        ids.forEach((id,k)=>{const row=Math.floor(k/cols),n=Math.min(cols,ids.length-row*cols),x=zx+zw/2+(k%cols-(n-1)/2)*st,y=base-r-row*st;
+          o+=`<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--t-${t});stroke:var(--wbg);stroke-width:2"/><text class="dn" x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle">${id+1}</text>`})}}
+    return o}};
+
+const figs=new Map(),ro=new ResizeObserver(es=>{for(const e of es)figs.get(e.target)?.()});
+const mount=(svg,fn)=>{const draw=()=>{const r=svg.getBoundingClientRect();if(r.width&&r.height)svg.innerHTML=fn(Math.round(r.width),Math.round(r.height))};figs.set(svg,draw);ro.observe(svg);draw()};
+const unmount=svg=>{ro.unobserve(svg);figs.delete(svg)};
+
+let view='home',cur=null,timer=0,sug=null;
+const show=id=>{for(const v of ['vHome','vPlay','vRes'])$('#'+v).hidden=v!==id;window.scrollTo(0,0)};
+const save=()=>S.set(cur.k,cur.rec);
+const meta=t=>S.get(mk(t))||{n:0,lock:0,seen:{},hist:[],best:0};
+const lastRound=t=>{const m=meta(t);return m.n?S.get(rk(t,m.n,'round')):null};
+const status=t=>{const r=lastRound(t);if(r&&!r.done)return'progress';return meta(t).lock>Date.now()?'locked':'ready'};
+const left=t=>Math.max(0,Math.ceil((meta(t).lock-Date.now())/1000));
+function newRound(t){const m=meta(t),last=new Set(lastRound(t)?.p||[]),age=j=>m.seen[j]||0;
+  const pool=shuffle([...TB[t].P.keys()]).sort((a,b)=>(last.has(a)-last.has(b))||(age(a)-age(b)));
+  const p=shuffle(pool.slice(0,PER));m.n++;p.forEach(j=>m.seen[j]=m.n);S.set(mk(t),m);
+  const rec={n:m.n,p,res:[],i:0,dl:null,done:false,at:Date.now()};S.set(rk(t,m.n,'round'),rec);return rec}
+function complete(){if(cur.mode!=='round')return;const t=cur.tp.id,m=meta(t),s=score(cur.rec);cur.rec.end=Date.now();
+  m.lock=cur.rec.end+COOL;m.best=Math.max(m.best||0,s);m.hist=[{n:cur.rec.n,s,at:cur.rec.end},...(m.hist||[]).filter(h=>h.n!==cur.rec.n)].slice(0,50);S.set(mk(t),m)}
+
+function home(){view='home';cur=null;clearInterval(timer);show('vHome');
+  document.querySelectorAll('#topics svg').forEach(unmount);
+  $('#topics').innerHTML=TOPICS.map(tp=>{const t=tp.id,m=meta(t),st=status(t),r=lastRound(t),h=m.hist||[];
+    const line=st==='progress'?`Round ${r.n} in progress, ${r.i} of ${PER} answered`:st==='locked'?`Last round <b>${score(r)} / 700</b>. Locked; round ${m.n+1} opens in <b data-lock="${t}">${hms(left(t))}</b>`:`Round ${m.n+1} ready${m.n?', with new prompts':''}`;
+    const best=h.length?`. Best ${m.best} over ${h.length} round${h.length>1?'s':''}`:'';
+    return`<article class="card world w-${t}"><div><h3>${esc(tp.name)}</h3><p class="full">${esc(tp.full)}</p></div>
+      <div class="fig vis"><svg data-v="${t}" aria-hidden="true"></svg></div>
+      <p class="cmeta">${esc(tp.motif)}. ${line}${best}</p>
+      <div class="cact"><button class="go" type="button" data-play="${t}">${st==='progress'?'Resume':st==='locked'?'See last result':`Play round ${m.n+1}`}</button>${h.length?`
+      <label class="sr" for="pr-${t}">Replay a past round</label><select id="pr-${t}" data-prac="${t}"><option value="">Replay a past round</option>${h.map(x=>`<option value="${x.n}">Round ${x.n}, ${x.s} / 700, ${esc(when(x.at))}</option>`).join('')}</select>`:''}</div></article>`}).join('');
+  document.querySelectorAll('#topics svg').forEach(svg=>{const tp=TB[svg.dataset.v],r=lastRound(tp.id);mount(svg,(W,H)=>VIS[tp.vis](W,H,r?.done?score(r)/700:.45))})}
+
+function start(t,mode='round',n){const tp=TB[t];if(!tp)return home();let rec;
+  if(mode==='practice'){const base=S.get(rk(t,n,'round'));if(!base)return home();rec=S.get(rk(t,n,'practice'));if(!rec||rec.done)rec={n,p:base.p,res:[],i:0,dl:null,done:false,at:Date.now()}}
+  else rec=status(t)==='ready'?newRound(t):lastRound(t);
+  cur={tp,mode,n:rec.n,k:rk(t,rec.n,mode),rec,prs:rec.p.map(j=>parsed(t,j))};let away=false;
+  if(!rec.done&&rec.dl&&Date.now()>rec.dl){rec.res[rec.i]={t:'miss',a:'',why:'away'};rec.i++;rec.dl=null;if(rec.i>=PER){rec.done=true;complete()}away=true}
+  save();if(rec.done)return results();
+  view='play';show('vPlay');$('#vPlay').className='view world w-'+t;play();
+  if(away)$('#hint').textContent=`Time ran out on prompt ${rec.i} while you were away.`}
+
+const label=()=>`${cur.tp.name}. ${cur.mode==='round'?'Round':'Practice, round'} ${cur.n}`;
+const redraw=()=>figs.get($('#pVis'))?.();
+function play(){const r=cur.rec,pr=cur.prs[r.i];sug=null;
+  $('#pMeta').textContent=`${label()}. Prompt ${r.i+1} of ${PER}`;$('#pScore').textContent=score(r)+' pts';$('#pQ').textContent=pr.q;
+  $('#pForm').hidden=false;$('#timer').hidden=false;$('#fb').hidden=true;$('#hint').textContent='';
+  const inp=$('#ans');inp.value='';inp.disabled=false;inp.focus();
+  if(!r.dl){r.dl=Date.now()+SECS*1000;save()}
+  mount($('#pVis'),(W,H)=>VIS[cur.tp.vis](W,H,score(cur.rec)/700));
+  clearInterval(timer);timer=setInterval(tick,100);tick()}
+function tick(){const left=cur.rec.dl-Date.now();if(left<=0){const v=$('#ans').value.trim();return finish(null,v,v?'wrong':'time')}
+  $('#tSec').textContent=Math.ceil(left/1000)+'s';$('#tFill').style.width=(left/(SECS*10))+'%';$('#timer').classList.toggle('low',left<6000)}
+function finish(a,typed,why){clearInterval(timer);const r=cur.rec,res=a?{t:a.tier,a:a.name}:{t:'miss',a:typed||'',why};
+  r.res[r.i]=res;r.i++;r.dl=null;if(r.i>=PER){r.done=true;complete()}save();
+  $('#pForm').hidden=true;$('#timer').hidden=true;$('#hint').textContent='';$('#pScore').textContent=score(r)+' pts';redraw();
+  const t=T[res.t],note=a?esc(a.note||t.b):why==='skip'?'Skipped.':typed?`“${esc(typed)}” isn’t on the list.`:t.b;
+  const fb=$('#fb');fb.hidden=false;
+  fb.innerHTML=`${chip(res.t,'lg')}<div><div class="k">${t.n}${t.p?' · '+t.p:''}</div><div class="a">${a?esc(a.name):'No answer'}</div></div><div class="p">+${t.pts}</div><p class="nt">${note}</p>${res.t==='edge'?'':(e=>e?`<p class="best">100 points: <b>${esc(e.name)}</b></p><p class="bnote">${esc(e.note||'')}</p>`:'')(cur.prs[r.i-1].list.find(x=>x.tier==='edge'))}<button class="next" type="button" id="next">${r.done?'See results':'Next prompt'}</button>`;
+  $('#next').focus()}
+
+function results(){view='res';clearInterval(timer);const{tp,rec,prs}=cur,s=score(rec),t=tp.id,m=meta(t),round=cur.mode==='round';show('vRes');$('#vRes').className='view world w-'+t;
+  $('#rMeta').textContent=label();$('#rStreak').textContent=round?`Best ${Math.max(m.best||0,s)}`:'Practice';
+  $('#rScore').textContent=s;$('#rVerdict').textContent=verdict(s);$('#rStrip').innerHTML=rec.res.map(x=>chip(x.t)).join('');
+  $('#shareTxt').textContent=`ByteSync · ${tp.name} · Round ${cur.n}${round?'':' (practice)'}\n${s} / 700\n${rec.res.map(x=>T[x.t].e).join('')}`;
+  $('#copy').textContent='Copy result';
+  const st=status(t);
+  $('#rNext').innerHTML=!round?'Practice never changes your lock or your best score.':st==='locked'?`${esc(tp.name)} is locked in this browser. Round ${m.n+1}, with new prompts, opens in <b data-lock="${t}">${hms(left(t))}</b>.`:st==='ready'?`The cooldown is over. Round ${m.n+1} is ready with new prompts.`:`Round ${m.n} is in progress.`;
+  $('#rActs').innerHTML=`<button class="ghost" type="button" data-home>All topics</button>${round&&st!=='locked'?`<button class="ghost" type="button" data-play="${t}">${st==='ready'?'Play round '+(m.n+1):'Resume round '+m.n}</button>`:''}${round?'':`<button class="ghost" type="button" data-again>Play this round again</button>`}`;
+  mount($('#rTail'),(W,H)=>VIS.tail(W,H,rec.res.map(x=>x.t),W>=420));
+  $('#showAll').textContent='Show all answers';
+  $('#rAns').innerHTML=prs.map((pr,i)=>{const x=rec.res[i],mine=x.t!=='miss'?x.a:null;
+    const yours=x.t!=='miss'?esc(x.a):x.why==='skip'?'Skipped':x.a?`“${esc(x.a)}”, not on the list`:'No answer';
+    const edge=pr.list.find(a=>a.tier==='edge')||{name:'',note:''};
+    const best=x.t==='edge'?`You found the 100-point answer: <b>${esc(edge.name)}</b>`:`100 points: <b>${esc(edge.name)}</b>`;
+    return`<details><summary><span class="n">${i+1}</span><span class="q">${esc(pr.q)}<small>You: ${yours}</small><small class="best">${best}</small><small class="why">${esc(edge.note||'')}</small></span>${chip(x.t)}<span class="p">+${T[x.t].pts}</span><span class="chev" aria-hidden="true"></span></summary>`+
+      ORDER.map(t=>{const g=pr.list.filter(a=>a.tier===t);if(!g.length)return'';const nn=g.filter(a=>a.note&&a.tier!=='edge');
+        return`<div class="grp">${chip(t)}<h4>${T[t].n} · ${T[t].pts}</h4><div class="ws">${g.map(a=>a.name===mine?`<mark>${esc(a.name)}</mark>`:`<span>${esc(a.name)}</span>`).join('')}</div>${nn.map(a=>`<p class="nts"><b>${esc(a.name)}</b>: ${esc(a.note)}</p>`).join('')}</div>`}).join('')+`</details>`}).join('')}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.play!==undefined)start(b.dataset.play,'round');
+  else if(b.dataset.home!==undefined)home();
+  else if(b.dataset.again!==undefined)start(cur.tp.id,'practice',cur.n);
+  else if(b.id==='next')cur.rec.done?results():play();
+  else if(b.id==='skip')finish(null,'','skip');
+  else if(b.id==='showAll'){const ds=[...document.querySelectorAll('#rAns details')],open=!ds.every(d=>d.open);ds.forEach(d=>d.open=open);b.textContent=open?'Hide all answers':'Show all answers'}
+  else if(b.id==='copy'){const txt=$('#shareTxt').textContent;Promise.resolve().then(()=>navigator.clipboard.writeText(txt)).then(()=>b.textContent='Copied').catch(()=>{const sel=getSelection(),rg=document.createRange();rg.selectNodeContents($('#shareTxt'));sel.removeAllRanges();sel.addRange(rg);b.textContent='Selected: copy it now'})}
+  else if(b.id==='reset'){if(b.dataset.arm){S.clear();delete b.dataset.arm;b.textContent='Progress cleared';home()}else{b.dataset.arm='1';b.textContent='Click again to clear everything'}}});
+document.addEventListener('change',e=>{const s=e.target.closest('[data-prac]');if(s&&s.value)start(s.dataset.prac,'practice',+s.value)});
+$('#pForm').addEventListener('submit',e=>{e.preventDefault();const inp=$('#ans'),raw=inp.value.trim(),h=$('#hint');if(!raw||cur.rec.done)return;
+  if(sug&&sug.raw===raw)return finish(sug.a,raw);
+  const m=find(cur.prs[cur.rec.i],raw);
+  if(m.hit)return finish(m.hit,raw);
+  if(m.sug){sug={raw,a:m.sug};h.innerHTML=`Did you mean <b>${esc(m.sug.name)}</b>? Press Enter to accept, or keep typing.`;return}
+  sug=null;h.textContent='Not on the list. Try another.';inp.select()});
+$('#ans').addEventListener('input',()=>{if(sug&&$('#ans').value.trim()!==sug.raw){sug=null;$('#hint').textContent=''}});
+
+document.querySelector('#tiers').innerHTML=ORDER.slice().reverse().map(t=>`<li>${chip(t)}<span><b>${T[t].n}</b><small>${T[t].b}</small></span><span class="pts">${T[t].pts}</span></li>`).join('')+`<li>${chip('miss')}<span><b>${T.miss.n}</b><small>${T.miss.b}</small></span><span class="pts">0</span></li>`;
+mount($('#homeTail'),(W,H)=>VIS.tail(W,H,null,true));
+document.querySelectorAll('[data-cool]').forEach(el=>el.textContent=`${COOLDOWN_HOURS} hour${COOLDOWN_HOURS===1?'':'s'}`);
+setInterval(()=>{document.querySelectorAll('[data-lock]').forEach(el=>{const sec=left(el.dataset.lock);
+  if(sec>0)el.textContent=hms(sec);else if(!el.dataset.over){el.dataset.over='1';if(view==='home')home();else if(view==='res'&&cur)results()}})},1000);
+
+window.claude?.hot?.snapshot?.(()=>({v:view,t:cur?.tp.id,m:cur?.mode,n:cur?.n}));
+const boot=d=>{if(d&&d.t&&TB[d.t]&&d.v!=='home'&&(d.m==='practice'?d.n:status(d.t)!=='ready'))start(d.t,d.m||'round',d.n);else home()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
